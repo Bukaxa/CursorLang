@@ -13,22 +13,34 @@
 
 using namespace Gdiplus;
 
-namespace {
+namespace
+{
+    // Размер индикатора
     constexpr int BADGE_WIDTH = 25;
     constexpr int BADGE_HEIGHT = 16;
+
+    // Положение относительно курсора
     constexpr int OFFSET_X = 30;
     constexpr int OFFSET_Y = 30;
+
+    // Таймер
     constexpr UINT_PTR TIMER_ID = 1;
     constexpr UINT TIMER_INTERVAL = 40;
 
+    // Горячая клавиша Ctrl + Alt + L
+    constexpr int HOTKEY_ID = 1001;
+
+    // Цвет прозрачного фона
     constexpr COLORREF TRANSPARENT_COLOR = RGB(255, 0, 255);
 
     HWND g_window = nullptr;
     ULONG_PTR g_gdiplusToken = 0;
+
     std::wstring g_language = L"EN";
 
-    // Определяем раскладку активного окна.
-    // Русская раскладка отображается как RU, остальные — как EN.
+    bool g_visible = true;
+
+    // Определение раскладки активного окна
     std::wstring GetKeyboardLanguage()
     {
         HWND foreground = GetForegroundWindow();
@@ -49,9 +61,10 @@ namespace {
             : L"EN";
     }
 
+    // Обновление индикатора
     void UpdateIndicator()
     {
-        if (!g_window)
+        if (!g_window || !g_visible)
             return;
 
         std::wstring language = GetKeyboardLanguage();
@@ -78,14 +91,20 @@ namespace {
 
         RECT area = info.rcWork;
 
-            LONG x = cursor.x + OFFSET_X;
-            LONG y = cursor.y + OFFSET_Y - BADGE_HEIGHT / 2;
+        LONG x = cursor.x + OFFSET_X;
+        LONG y = cursor.y + OFFSET_Y - BADGE_HEIGHT / 2;
 
         x = std::clamp(
-            x, area.left, area.right - BADGE_WIDTH);
+            x,
+            static_cast<LONG>(area.left),
+            static_cast<LONG>(area.right - BADGE_WIDTH)
+        );
 
         y = std::clamp(
-            y, area.top, area.bottom - BADGE_HEIGHT);
+            y,
+            static_cast<LONG>(area.top),
+            static_cast<LONG>(area.bottom - BADGE_HEIGHT)
+        );
 
         RECT current{};
 
@@ -105,28 +124,42 @@ namespace {
         }
     }
 
+    // Отрисовка индикатора
     void DrawBadge(HDC hdc)
     {
-        // Заливаем фон цветом прозрачности.
-        RECT rect{ 0, 0, BADGE_WIDTH, BADGE_HEIGHT };
+        RECT rect{
+            0, 0,
+            BADGE_WIDTH,
+            BADGE_HEIGHT
+        };
 
         HBRUSH transparentBrush =
             CreateSolidBrush(TRANSPARENT_COLOR);
 
         FillRect(hdc, &rect, transparentBrush);
+
         DeleteObject(transparentBrush);
 
         Graphics graphics(hdc);
 
         graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+
         graphics.SetTextRenderingHint(
-            TextRenderingHintAntiAliasGridFit);
+            TextRenderingHintAntiAliasGridFit
+        );
 
-        // Цвета индикатора.
-        SolidBrush background(Color(255, 36, 42, 51));
-        Pen border(Color(255, 70, 81, 94), 1.0f);
+        // Цвет фона
+        SolidBrush background(
+            Color(255, 36, 42, 51)
+        );
 
-        // Скруглённая форма.
+        // Цвет рамки
+        Pen border(
+            Color(255, 70, 81, 94),
+            1.0f
+        );
+
+        // Скруглённая форма
         GraphicsPath shape;
 
         const REAL width = BADGE_WIDTH - 1.0f;
@@ -134,53 +167,57 @@ namespace {
         const REAL diameter = 10.0f;
 
         shape.AddArc(
-            0.5f, 0.5f, diameter, diameter, 180.0f, 90.0f);
+            0.5f, 0.5f,
+            diameter, diameter,
+            180.0f, 90.0f
+        );
 
         shape.AddArc(
             width - diameter - 0.5f,
             0.5f,
-            diameter,
-            diameter,
-            270.0f,
-            90.0f);
+            diameter, diameter,
+            270.0f, 90.0f
+        );
 
         shape.AddArc(
             width - diameter - 0.5f,
             height - diameter - 0.5f,
-            diameter,
-            diameter,
-            0.0f,
-            90.0f);
+            diameter, diameter,
+            0.0f, 90.0f
+        );
 
         shape.AddArc(
             0.5f,
             height - diameter - 0.5f,
-            diameter,
-            diameter,
-            90.0f,
-            90.0f);
+            diameter, diameter,
+            90.0f, 90.0f
+        );
 
         shape.CloseFigure();
 
         graphics.FillPath(&background, &shape);
         graphics.DrawPath(&border, &shape);
 
-        // Надпись RU / EN.
+        // Текст RU / EN
         FontFamily family(L"Segoe UI");
 
         Font font(
             &family,
-            10.0f,
+            10,0f,
             FontStyleRegular,
-            UnitPixel);
+            UnitPixel
+        );
 
-        SolidBrush textBrush(Color(255, 255, 255, 255));
+        SolidBrush textBrush(
+            Color(255, 255, 255, 255)
+        );
 
         RectF textArea(
             0.0f,
             0.0f,
             static_cast<REAL>(BADGE_WIDTH),
-            static_cast<REAL>(BADGE_HEIGHT));
+            static_cast<REAL>(BADGE_HEIGHT)
+        );
 
         StringFormat format;
 
@@ -193,9 +230,11 @@ namespace {
             &font,
             textArea,
             &format,
-            &textBrush);
+            &textBrush
+        );
     }
 
+    // Обработчик сообщений Windows
     LRESULT CALLBACK WindowProc(
         HWND hwnd,
         UINT message,
@@ -204,12 +243,41 @@ namespace {
     {
         switch (message)
         {
+        // Горячая клавиша Ctrl + Alt + L
+        case WM_HOTKEY:
+        {
+            if (wParam == HOTKEY_ID)
+            {
+                g_visible = !g_visible;
+
+                if (g_visible)
+                {
+                    ShowWindow(
+                        hwnd,
+                        SW_SHOWNOACTIVATE
+                    );
+
+                    UpdateIndicator();
+                }
+                else
+                {
+                    ShowWindow(hwnd, SW_HIDE);
+                }
+            }
+
+            return 0;
+        }
+
+        // Таймер
         case WM_TIMER:
+        {
             if (wParam == TIMER_ID)
                 UpdateIndicator();
 
             return 0;
+        }
 
+        // Отрисовка
         case WM_PAINT:
         {
             PAINTSTRUCT ps{};
@@ -226,27 +294,40 @@ namespace {
         case WM_ERASEBKGND:
             return 1;
 
+        // Пропуск кликов мыши
         case WM_NCHITTEST:
             return HTTRANSPARENT;
 
+        // Завершение программы
         case WM_DESTROY:
+        {
+            UnregisterHotKey(hwnd, HOTKEY_ID);
+
             KillTimer(hwnd, TIMER_ID);
+
             PostQuitMessage(0);
+
             return 0;
+        }
         }
 
         return DefWindowProcW(
-            hwnd, message, wParam, lParam);
+            hwnd,
+            message,
+            wParam,
+            lParam
+        );
     }
 }
 
+// Главная функция
 int WINAPI wWinMain(
     HINSTANCE instance,
     HINSTANCE,
     PWSTR,
     int)
 {
-    // Запуск GDI+.
+    // Запуск GDI+
     GdiplusStartupInput startupInput;
 
     if (GdiplusStartup(
@@ -257,39 +338,53 @@ int WINAPI wWinMain(
         return 1;
     }
 
-    // Поддержка масштабирования Windows.
+    // Поддержка DPI
     using DpiFunction =
         BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
 
     auto setDpi = reinterpret_cast<DpiFunction>(
         GetProcAddress(
             GetModuleHandleW(L"user32.dll"),
-            "SetProcessDpiAwarenessContext"));
+            "SetProcessDpiAwarenessContext"
+        )
+    );
 
     if (setDpi)
     {
-        setDpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        setDpi(
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+        );
     }
 
+    // Регистрация класса окна
     const wchar_t* className =
         L"CursorLanguageIndicatorWindow";
 
     WNDCLASSEXW wc{};
+
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WindowProc;
     wc.hInstance = instance;
     wc.lpszClassName = className;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = CreateSolidBrush(TRANSPARENT_COLOR);
+
+    wc.hbrBackground =
+        CreateSolidBrush(TRANSPARENT_COLOR);
+
+    if (!wc.hbrBackground)
+    {
+        GdiplusShutdown(g_gdiplusToken);
+        return 2;
+    }
 
     if (!RegisterClassExW(&wc))
     {
         DeleteObject(wc.hbrBackground);
         GdiplusShutdown(g_gdiplusToken);
-        return 2;
+        return 3;
     }
 
-    // Окно поверх остальных, без активации и кликов.
+    // Стили окна
     constexpr DWORD extendedStyles =
         WS_EX_TOPMOST |
         WS_EX_TOOLWINDOW |
@@ -297,6 +392,7 @@ int WINAPI wWinMain(
         WS_EX_TRANSPARENT |
         WS_EX_LAYERED;
 
+    // Создание окна
     g_window = CreateWindowExW(
         extendedStyles,
         className,
@@ -309,44 +405,62 @@ int WINAPI wWinMain(
         nullptr,
         nullptr,
         instance,
-        nullptr);
+        nullptr
+    );
 
     if (!g_window)
     {
         UnregisterClassW(className, instance);
         DeleteObject(wc.hbrBackground);
         GdiplusShutdown(g_gdiplusToken);
-        return 3;
+        return 4;
     }
 
-    // Делаем цвет фона прозрачным.
+    // Настройка прозрачности
     SetLayeredWindowAttributes(
         g_window,
         TRANSPARENT_COLOR,
         0,
-        LWA_COLORKEY);
+        LWA_COLORKEY
+    );
 
-    // Таймер обновления.
+    // Регистрация горячей клавиши
+    RegisterHotKey(
+        g_window,
+        HOTKEY_ID,
+        MOD_CONTROL | MOD_ALT | MOD_NOREPEAT,
+        'L'
+    );
+
+    // Запуск таймера
     SetTimer(
         g_window,
         TIMER_ID,
         TIMER_INTERVAL,
-        nullptr);
+        nullptr
+    );
 
-    ShowWindow(g_window, SW_SHOWNOACTIVATE);
+    ShowWindow(
+        g_window,
+        SW_SHOWNOACTIVATE
+    );
 
     UpdateIndicator();
 
-    // Основной цикл Windows.
+    // Основной цикл Windows
     MSG message{};
 
     while (GetMessageW(
-        &message, nullptr, 0, 0) > 0)
+        &message,
+        nullptr,
+        0,
+        0) > 0)
     {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
 
+    // Освобождение ресурсов
     UnregisterClassW(className, instance);
 
     DeleteObject(wc.hbrBackground);

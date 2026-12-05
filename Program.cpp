@@ -108,7 +108,7 @@ void DrawBadge(HDC hdc)
 
     GraphicsPath path;
 
-    REAL radius = 5.0f;
+    REAL radius = 6.0f;
     REAL diameter = radius * 2.0f;
 
     path.AddArc(rect.X, rect.Y, diameter, diameter, 180.0f, 90.0f);
@@ -131,7 +131,7 @@ void DrawBadge(HDC hdc)
     Font font(
         &family,
         static_cast<REAL>(10.0),
-        FontStyleRegular,
+        FontStyleBold,
         UnitPixel);
 
     StringFormat format;

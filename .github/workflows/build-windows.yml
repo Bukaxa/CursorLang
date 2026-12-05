@@ -1,28 +1,39 @@
-name: Build Windows EXE
+
+name: Build CursorLang for Windows
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - master
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Compile native C++ application
     runs-on: windows-latest
+
     steps:
-      - name: Checkout
+      - name: Download source code
         uses: actions/checkout@v4
 
-      - name: Install .NET 8
-        uses: actions/setup-dotnet@v4
+      - name: Configure MSVC
+        uses: ilammy/msvc-dev-cmd@v1
         with:
-          dotnet-version: 8.0.x
+          arch: x64
 
-      - name: Publish self-contained EXE
-        run: dotnet publish CursorLanguageIndicator.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+      - name: Compile EXE
+        shell: cmd
+        run: |
+          cl /nologo /O1 /MT /EHsc /std:c++17 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN Program.cpp /link /SUBSYSTEM:WINDOWS /OUT:CursorLang.exe gdiplus.lib user32.lib gdi32.lib kernel32.lib
 
-      - name: Upload EXE
+      - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
-          name: CursorLanguageIndicator-win-x64
-          path: bin/Release/net8.0-windows/win-x64/publish/CursorLanguageIndicator.exe
+          name: CursorLang-win-x64
+          path: CursorLang.exe
           if-no-files-found: error

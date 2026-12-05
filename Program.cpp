@@ -362,7 +362,7 @@ int WINAPI wWinMain(
         g_window,
         HOTKEY_ID,
         MOD_CONTROL | MOD_ALT,
-        'L');
+        'Q');
 
     SetTimer(
         g_window,

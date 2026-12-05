@@ -1,4 +1,6 @@
 
+#define NOMINMAX
+
 #include <windows.h>
 #include <objidl.h>
 #include <gdiplus.h>
@@ -13,8 +15,8 @@
 using namespace Gdiplus;
 
 // Настройки индикатора
-constexpr int BADGE_WIDTH = 30;
-constexpr int BADGE_HEIGHT = 18;
+constexpr int BADGE_WIDTH = 36;
+constexpr int BADGE_HEIGHT = 24;
 
 constexpr int OFFSET_X = 32;
 constexpr int OFFSET_Y = 30;
@@ -37,54 +39,6 @@ ULONG_PTR g_gdiplusToken = 0;
 bool g_visible = true;
 std::wstring g_currentText = L"EN";
 
-// Рисование скруглённого прямоугольника
-void DrawRoundedRectangle(
-    Graphics& graphics,
-    const RectF& rect,
-    REAL radius,
-    Brush& brush)
-{
-    GraphicsPath path;
-
-    REAL diameter = radius * 2.0f;
-
-    path.AddArc(
-        rect.X,
-        rect.Y,
-        diameter,
-        diameter,
-        180.0f,
-        90.0f);
-
-    path.AddArc(
-        rect.X + rect.Width - diameter,
-        rect.Y,
-        diameter,
-        diameter,
-        270.0f,
-        90.0f);
-
-    path.AddArc(
-        rect.X + rect.Width - diameter,
-        rect.Y + rect.Height - diameter,
-        diameter,
-        diameter,
-        0.0f,
-        90.0f);
-
-    path.AddArc(
-        rect.X,
-        rect.Y + rect.Height - diameter,
-        diameter,
-        diameter,
-        90.0f,
-        90.0f);
-
-    path.CloseFigure();
-
-    graphics.FillPath(&brush, &path);
-}
-
 // Отрисовка индикатора
 void DrawBadge(HDC hdc)
 {
@@ -106,43 +60,62 @@ void DrawBadge(HDC hdc)
     SolidBrush textBrush(TEXT_COLOR);
     Pen border(BORDER_COLOR, 1.0f);
 
+    // Скруглённая форма
     GraphicsPath path;
 
-    REAL radius = 6.0f;
+    REAL radius = 5.0f;
     REAL diameter = radius * 2.0f;
 
-    path.AddArc(rect.X, rect.Y, diameter, diameter, 180.0f, 90.0f);
-    path.AddArc(rect.X + rect.Width - diameter, rect.Y,
-        diameter, diameter, 270.0f, 90.0f);
-    path.AddArc(rect.X + rect.Width - diameter,
+    path.AddArc(
+        rect.X, rect.Y,
+        diameter, diameter,
+        180.0f, 90.0f);
+
+    path.AddArc(
+        rect.X + rect.Width - diameter,
+        rect.Y,
+        diameter, diameter,
+        270.0f, 90.0f);
+
+    path.AddArc(
+        rect.X + rect.Width - diameter,
         rect.Y + rect.Height - diameter,
-        diameter, diameter, 0.0f, 90.0f);
-    path.AddArc(rect.X, rect.Y + rect.Height - diameter,
-        diameter, diameter, 90.0f, 90.0f);
+        diameter, diameter,
+        0.0f, 90.0f);
+
+    path.AddArc(
+        rect.X,
+        rect.Y + rect.Height - diameter,
+        diameter, diameter,
+        90.0f, 90.0f);
 
     path.CloseFigure();
 
     graphics.FillPath(&background, &path);
     graphics.DrawPath(&border, &path);
 
-    // Шрифт 10 пикселей
+    // Жирный шрифт 10 пикселей
     FontFamily family(L"Segoe UI");
 
     Font font(
         &family,
-        static_cast<REAL>(12.0),
+        10.0f,
         FontStyleBold,
         UnitPixel);
 
     StringFormat format;
     format.SetAlignment(StringAlignmentCenter);
     format.SetLineAlignment(StringAlignmentCenter);
+    format.SetFormatFlags(
+        StringFormatFlagsNoWrap |
+        StringFormatFlagsNoClip);
 
+    // Внутренние отступы для текста
     RectF textRect(
-        0.0f,
-        0.0f,
-        static_cast<REAL>(BADGE_WIDTH),
-        static_cast<REAL>(BADGE_HEIGHT));
+        2.0f,
+        1.5f,
+        static_cast<REAL>(BADGE_WIDTH - 4),
+        static_cast<REAL>(BADGE_HEIGHT - 3));
 
     graphics.DrawString(
         g_currentText.c_str(),
@@ -182,7 +155,6 @@ std::wstring GetKeyboardLanguage()
 }
 
 // Обновление положения и содержимого
-
 void UpdateIndicator()
 {
     if (!g_window || !g_visible)
@@ -239,7 +211,6 @@ void UpdateIndicator()
         ReleaseDC(g_window, hdc);
     }
 }
-
 
 // Обработка сообщений Windows
 LRESULT CALLBACK WindowProc(

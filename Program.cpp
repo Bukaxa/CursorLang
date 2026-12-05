@@ -129,7 +129,7 @@ void DrawBadge(HDC hdc)
 
     Font font(
         &family,
-        static_cast<REAL>(10.0),
+        static_cast<REAL>(11.0),
         FontStyleBold,
         UnitPixel);
 

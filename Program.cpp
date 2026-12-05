@@ -1,3 +1,20 @@
+/*
+    CursorLang
+    Copyright (c) 2026 Bukaxa
+
+    Original repository:
+    https://github.com/Bukaxa/CursorLang
+
+    License:
+    CursorLang Attribution License 1.0 (CALA-1.0)
+
+    Redistribution of this software or modified versions
+    requires preservation of the original author attribution,
+    license notice, and repository link.
+
+    Modified versions must clearly identify their changes.
+*/
+
 #include <windows.h>
 #include <objidl.h>
 #include <gdiplus.h>

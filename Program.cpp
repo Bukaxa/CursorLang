@@ -182,12 +182,13 @@ std::wstring GetKeyboardLanguage()
 }
 
 // Обновление положения и содержимого
+
 void UpdateIndicator()
 {
     if (!g_window || !g_visible)
         return;
 
-    POINT cursor;
+    POINT cursor{};
 
     if (!GetCursorPos(&cursor))
         return;
@@ -201,26 +202,25 @@ void UpdateIndicator()
         cursor,
         MONITOR_DEFAULTTONEAREST);
 
-    MONITORINFO monitorInfo = {};
+    MONITORINFO monitorInfo{};
     monitorInfo.cbSize = sizeof(MONITORINFO);
 
     if (GetMonitorInfo(monitor, &monitorInfo))
     {
         const RECT& area = monitorInfo.rcWork;
 
-        x = std::clamp(
-    x,
-    area.left,
-    (area.right - BADGE_WIDTH > area.left
-        ? area.right - BADGE_WIDTH
-        : area.left));
+        int minX = static_cast<int>(area.left);
+        int minY = static_cast<int>(area.top);
 
-y = std::clamp(
-    y,
-    area.top,
-    (area.bottom - BADGE_HEIGHT > area.top
-        ? area.bottom - BADGE_HEIGHT
-        : area.top));
+        int maxX = static_cast<int>(area.right) - BADGE_WIDTH;
+        int maxY = static_cast<int>(area.bottom) - BADGE_HEIGHT;
+
+        if (maxX < minX) maxX = minX;
+        if (maxY < minY) maxY = minY;
+
+        x = std::clamp(x, minX, maxX);
+        y = std::clamp(y, minY, maxY);
+    }
 
     SetWindowPos(
         g_window,
@@ -239,6 +239,7 @@ y = std::clamp(
         ReleaseDC(g_window, hdc);
     }
 }
+
 
 // Обработка сообщений Windows
 LRESULT CALLBACK WindowProc(

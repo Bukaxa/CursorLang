@@ -1,0 +1,62 @@
+
+CursorLang Attribution License 1.0 (CALA-1.0)
+
+Copyright (c) 2026 Bukaxa
+
+Original project:
+https://github.com/Bukaxa/CursorLang
+
+1. GRANT OF PERMISSION
+
+Permission is granted to any person to use, copy, modify,
+and distribute the original CursorLang software and modified
+versions, including for commercial purposes, subject to the
+conditions of this license.
+
+2. ATTRIBUTION REQUIREMENTS
+
+Any distribution or redistribution of CursorLang, in original
+or modified form, MUST include:
+
+- The original project name: CursorLang.
+- The original author's name: Bukaxa.
+- This license, including its copyright notice.
+- A visible and working link to the original repository:
+
+  https://github.com/Bukaxa/CursorLang
+
+3. MODIFIED VERSIONS
+
+Modified versions of CursorLang may be distributed under
+the conditions of this license.
+
+Modified versions must not be presented as the official
+original CursorLang release.
+
+4. COPYRIGHT
+
+The original CursorLang project and its original materials
+remain attributed to Bukaxa.
+
+This license does not transfer ownership of the original
+project to users or distributors.
+
+Contributors retain applicable rights to their own original
+contributions, subject to applicable law and this license.
+
+5. NO REMOVAL OF ATTRIBUTION
+
+Copyright notices, author attribution, repository links,
+and license terms must not be removed or concealed from
+distributed copies.
+
+6. DISCLAIMER OF WARRANTY
+
+The software is provided "AS IS", without warranty of any
+kind, express or implied.
+
+The author shall not be liable for damages arising from
+the use or distribution of this software, to the extent
+permitted by applicable law.
+
+END OF LICENSE

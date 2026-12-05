@@ -13,8 +13,8 @@
 using namespace Gdiplus;
 
 // Настройки индикатора
-constexpr int BADGE_WIDTH = 25;
-constexpr int BADGE_HEIGHT = 16;
+constexpr int BADGE_WIDTH = 30;
+constexpr int BADGE_HEIGHT = 18;
 
 constexpr int OFFSET_X = 32;
 constexpr int OFFSET_Y = 30;

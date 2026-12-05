@@ -1,162 +1,356 @@
-using System.Drawing.Drawing2D;
-using System.Globalization;
-using System.Runtime.InteropServices;
 
-namespace CursorLanguageIndicator;
+#define UNICODE
+#define _UNICODE
+#define WIN32_LEAN_AND_MEAN
 
-internal static class Program
-{
-    [STAThread]
-    private static void Main()
+#include <windows.h>
+#include <gdiplus.h>
+#include <string>
+#include <algorithm>
+
+#pragma comment(lib, "gdiplus.lib")
+
+using namespace Gdiplus;
+
+namespace {
+    constexpr int BADGE_WIDTH = 25;
+    constexpr int BADGE_HEIGHT = 16;
+    constexpr int OFFSET_X = 42;
+    constexpr int OFFSET_Y = 30;
+    constexpr UINT_PTR TIMER_ID = 1;
+    constexpr UINT TIMER_INTERVAL = 40;
+
+    constexpr COLORREF TRANSPARENT_COLOR = RGB(255, 0, 255);
+
+    HWND g_window = nullptr;
+    ULONG_PTR g_gdiplusToken = 0;
+    std::wstring g_language = L"EN";
+
+    // Определяем раскладку активного окна.
+    // Русская раскладка отображается как RU, остальные — как EN.
+    std::wstring GetKeyboardLanguage()
     {
-        ApplicationConfiguration.Initialize();
-        Application.Run(new IndicatorForm());
-    }
-}
+        HWND foreground = GetForegroundWindow();
 
-internal sealed class IndicatorForm : Form
-{
-    // Cursor position offsets remain unchanged.
-    private const int CursorOffsetX = 42;
-    private const int CursorOffsetY = 30;
+        if (!foreground)
+            return L"EN";
 
-    // One third of the original 76 x 48 badge (rounded to whole pixels).
-    private const int BadgeWidth = 25;
-    private const int BadgeHeight = 16;
+        DWORD threadId =
+            GetWindowThreadProcessId(foreground, nullptr);
 
-    private readonly System.Windows.Forms.Timer _timer;
-    private string _language = "EN";
+        HKL layout = GetKeyboardLayout(threadId);
 
-    public IndicatorForm()
-    {
-        FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = false;
-        StartPosition = FormStartPosition.Manual;
-        TopMost = true;
-        Size = new Size(BadgeWidth, BadgeHeight);
-        BackColor = Color.Magenta;
-        TransparencyKey = Color.Magenta;
-        DoubleBuffered = true;
+        LANGID languageId =
+            LOWORD(reinterpret_cast<ULONG_PTR>(layout));
 
-        _timer = new System.Windows.Forms.Timer { Interval = 40 };
-        _timer.Tick += (_, _) => UpdateIndicator();
-        Shown += (_, _) => _timer.Start();
-        FormClosing += (_, _) => _timer.Stop();
-    }
-
-    protected override CreateParams CreateParams
-    {
-        get
-        {
-            const int WS_EX_TRANSPARENT = 0x00000020;
-            const int WS_EX_TOOLWINDOW = 0x00000080;
-            const int WS_EX_NOACTIVATE = 0x08000000;
-            var cp = base.CreateParams;
-            cp.ExStyle |= WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-            return cp;
-        }
+        return PRIMARYLANGID(languageId) == LANG_RUSSIAN
+            ? L"RU"
+            : L"EN";
     }
 
-    protected override bool ShowWithoutActivation => true;
-
-    private void UpdateIndicator()
+    void UpdateIndicator()
     {
-        var nextLanguage = GetForegroundKeyboardLanguage();
-        if (!string.Equals(nextLanguage, _language, StringComparison.Ordinal))
-        {
-            _language = nextLanguage;
-            Invalidate();
-        }
-
-        if (!NativeMethods.GetCursorPos(out var cursor))
+        if (!g_window)
             return;
 
-        var screen = Screen.FromPoint(new Point(cursor.X, cursor.Y)).WorkingArea;
-        int x = cursor.X + CursorOffsetX;
-        int y = cursor.Y + CursorOffsetY - (Height / 2);
+        std::wstring language = GetKeyboardLanguage();
 
-        x = Math.Clamp(x, screen.Left, screen.Right - Width);
-        y = Math.Clamp(y, screen.Top, screen.Bottom - Height);
-
-        if (Location != new Point(x, y))
-            Location = new Point(x, y);
-    }
-
-    private static string GetForegroundKeyboardLanguage()
-    {
-        IntPtr foreground = NativeMethods.GetForegroundWindow();
-        if (foreground == IntPtr.Zero)
-            return "EN";
-
-        uint threadId = NativeMethods.GetWindowThreadProcessId(foreground, out _);
-        IntPtr layout = NativeMethods.GetKeyboardLayout(threadId);
-        ushort languageId = unchecked((ushort)(layout.ToInt64() & 0xFFFF));
-
-        try
+        if (language != g_language)
         {
-            var culture = CultureInfo.GetCultureInfo(languageId);
-            return culture.TwoLetterISOLanguageName.ToUpperInvariant();
+            g_language = language;
+            InvalidateRect(g_window, nullptr, FALSE);
         }
-        catch (CultureNotFoundException)
+
+        POINT cursor{};
+
+        if (!GetCursorPos(&cursor))
+            return;
+
+        HMONITOR monitor =
+            MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+
+        MONITORINFO info{};
+        info.cbSize = sizeof(info);
+
+        if (!GetMonitorInfoW(monitor, &info))
+            return;
+
+        RECT area = info.rcWork;
+
+        int x = cursor.x + OFFSET_X;
+        int y = cursor.y + OFFSET_Y - BADGE_HEIGHT / 2;
+
+        x = std::clamp(
+            x, area.left, area.right - BADGE_WIDTH);
+
+        y = std::clamp(
+            y, area.top, area.bottom - BADGE_HEIGHT);
+
+        RECT current{};
+
+        if (!GetWindowRect(g_window, &current) ||
+            current.left != x ||
+            current.top != y)
         {
-            return languageId.ToString("X4");
+            SetWindowPos(
+                g_window,
+                HWND_TOPMOST,
+                x,
+                y,
+                BADGE_WIDTH,
+                BADGE_HEIGHT,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW
+            );
         }
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    void DrawBadge(HDC hdc)
     {
-        base.OnPaint(e);
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        // Заливаем фон цветом прозрачности.
+        RECT rect{ 0, 0, BADGE_WIDTH, BADGE_HEIGHT };
 
-        var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
-        using var path = RoundedRectangle(bounds, 7);
-        using var fill = new SolidBrush(Color.FromArgb(238, 36, 42, 51));
-        using var border = new Pen(Color.FromArgb(210, 70, 81, 94), 1f);
+        HBRUSH transparentBrush =
+            CreateSolidBrush(TRANSPARENT_COLOR);
 
-        e.Graphics.FillPath(fill, path);
-        e.Graphics.DrawPath(border, path);
+        FillRect(hdc, &rect, transparentBrush);
+        DeleteObject(transparentBrush);
 
-        using var font = new Font("Segoe UI", 7.2f, FontStyle.Regular, GraphicsUnit.Pixel);
-        using var textBrush = new SolidBrush(Color.White);
-        var textSize = e.Graphics.MeasureString(_language, font);
-        float textX = (Width - textSize.Width) / 2f;
-        float textY = (Height - textSize.Height) / 2f - 0.5f;
-        e.Graphics.DrawString(_language, font, textBrush, textX, textY);
+        Graphics graphics(hdc);
+
+        graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+        graphics.SetTextRenderingHint(
+            TextRenderingHintAntiAliasGridFit);
+
+        // Цвета индикатора.
+        SolidBrush background(Color(255, 36, 42, 51));
+        Pen border(Color(255, 70, 81, 94), 1.0f);
+
+        // Скруглённая форма.
+        GraphicsPath shape;
+
+        const REAL width = BADGE_WIDTH - 1.0f;
+        const REAL height = BADGE_HEIGHT - 1.0f;
+        const REAL diameter = 10.0f;
+
+        shape.AddArc(
+            0.5f, 0.5f, diameter, diameter, 180.0f, 90.0f);
+
+        shape.AddArc(
+            width - diameter - 0.5f,
+            0.5f,
+            diameter,
+            diameter,
+            270.0f,
+            90.0f);
+
+        shape.AddArc(
+            width - diameter - 0.5f,
+            height - diameter - 0.5f,
+            diameter,
+            diameter,
+            0.0f,
+            90.0f);
+
+        shape.AddArc(
+            0.5f,
+            height - diameter - 0.5f,
+            diameter,
+            diameter,
+            90.0f,
+            90.0f);
+
+        shape.CloseFigure();
+
+        graphics.FillPath(&background, &shape);
+        graphics.DrawPath(&border, &shape);
+
+        // Надпись RU / EN.
+        FontFamily family(L"Segoe UI");
+
+        Font font(
+            &family,
+            7.2f,
+            FontStyleRegular,
+            UnitPixel);
+
+        SolidBrush textBrush(Color(255, 255, 255, 255));
+
+        RectF textArea(
+            0.0f,
+            0.0f,
+            static_cast<REAL>(BADGE_WIDTH),
+            static_cast<REAL>(BADGE_HEIGHT));
+
+        StringFormat format;
+
+        format.SetAlignment(StringAlignmentCenter);
+        format.SetLineAlignment(StringAlignmentCenter);
+
+        graphics.DrawString(
+            g_language.c_str(),
+            -1,
+            &font,
+            textArea,
+            &format,
+            &textBrush);
     }
 
-    private static GraphicsPath RoundedRectangle(Rectangle bounds, int radius)
+    LRESULT CALLBACK WindowProc(
+        HWND hwnd,
+        UINT message,
+        WPARAM wParam,
+        LPARAM lParam)
     {
-        int diameter = radius * 2;
-        var path = new GraphicsPath();
-        path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
-        path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
-        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
-        path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
-        path.CloseFigure();
-        return path;
+        switch (message)
+        {
+        case WM_TIMER:
+            if (wParam == TIMER_ID)
+                UpdateIndicator();
+
+            return 0;
+
+        case WM_PAINT:
+        {
+            PAINTSTRUCT ps{};
+
+            HDC hdc = BeginPaint(hwnd, &ps);
+
+            DrawBadge(hdc);
+
+            EndPaint(hwnd, &ps);
+
+            return 0;
+        }
+
+        case WM_ERASEBKGND:
+            return 1;
+
+        case WM_NCHITTEST:
+            return HTTRANSPARENT;
+
+        case WM_DESTROY:
+            KillTimer(hwnd, TIMER_ID);
+            PostQuitMessage(0);
+            return 0;
+        }
+
+        return DefWindowProcW(
+            hwnd, message, wParam, lParam);
     }
 }
 
-internal static class NativeMethods
+int WINAPI wWinMain(
+    HINSTANCE instance,
+    HINSTANCE,
+    PWSTR,
+    int)
 {
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct POINT
+    // Запуск GDI+.
+    GdiplusStartupInput startupInput;
+
+    if (GdiplusStartup(
+        &g_gdiplusToken,
+        &startupInput,
+        nullptr) != Ok)
     {
-        public int X;
-        public int Y;
+        return 1;
     }
 
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool GetCursorPos(out POINT lpPoint);
+    // Поддержка масштабирования Windows.
+    using DpiFunction =
+        BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
 
-    [DllImport("user32.dll")]
-    internal static extern IntPtr GetForegroundWindow();
+    auto setDpi = reinterpret_cast<DpiFunction>(
+        GetProcAddress(
+            GetModuleHandleW(L"user32.dll"),
+            "SetProcessDpiAwarenessContext"));
 
-    [DllImport("user32.dll")]
-    internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    if (setDpi)
+    {
+        setDpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
 
-    [DllImport("user32.dll")]
-    internal static extern IntPtr GetKeyboardLayout(uint idThread);
+    const wchar_t* className =
+        L"CursorLanguageIndicatorWindow";
+
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = WindowProc;
+    wc.hInstance = instance;
+    wc.lpszClassName = className;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = CreateSolidBrush(TRANSPARENT_COLOR);
+
+    if (!RegisterClassExW(&wc))
+    {
+        DeleteObject(wc.hbrBackground);
+        GdiplusShutdown(g_gdiplusToken);
+        return 2;
+    }
+
+    // Окно поверх остальных, без активации и кликов.
+    constexpr DWORD extendedStyles =
+        WS_EX_TOPMOST |
+        WS_EX_TOOLWINDOW |
+        WS_EX_NOACTIVATE |
+        WS_EX_TRANSPARENT |
+        WS_EX_LAYERED;
+
+    g_window = CreateWindowExW(
+        extendedStyles,
+        className,
+        L"Cursor Language Indicator",
+        WS_POPUP,
+        0,
+        0,
+        BADGE_WIDTH,
+        BADGE_HEIGHT,
+        nullptr,
+        nullptr,
+        instance,
+        nullptr);
+
+    if (!g_window)
+    {
+        UnregisterClassW(className, instance);
+        DeleteObject(wc.hbrBackground);
+        GdiplusShutdown(g_gdiplusToken);
+        return 3;
+    }
+
+    // Делаем цвет фона прозрачным.
+    SetLayeredWindowAttributes(
+        g_window,
+        TRANSPARENT_COLOR,
+        0,
+        LWA_COLORKEY);
+
+    // Таймер обновления.
+    SetTimer(
+        g_window,
+        TIMER_ID,
+        TIMER_INTERVAL,
+        nullptr);
+
+    ShowWindow(g_window, SW_SHOWNOACTIVATE);
+
+    UpdateIndicator();
+
+    // Основной цикл Windows.
+    MSG message{};
+
+    while (GetMessageW(
+        &message, nullptr, 0, 0) > 0)
+    {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+
+    UnregisterClassW(className, instance);
+
+    DeleteObject(wc.hbrBackground);
+
+    GdiplusShutdown(g_gdiplusToken);
+
+    return 0;
 }

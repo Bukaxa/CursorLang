@@ -209,15 +209,18 @@ void UpdateIndicator()
         const RECT& area = monitorInfo.rcWork;
 
         x = std::clamp(
-            x,
-            area.left,
-            std::max(area.left, area.right - BADGE_WIDTH));
+    x,
+    area.left,
+    (area.right - BADGE_WIDTH > area.left
+        ? area.right - BADGE_WIDTH
+        : area.left));
 
-        y = std::clamp(
-            y,
-            area.top,
-            std::max(area.top, area.bottom - BADGE_HEIGHT));
-    }
+y = std::clamp(
+    y,
+    area.top,
+    (area.bottom - BADGE_HEIGHT > area.top
+        ? area.bottom - BADGE_HEIGHT
+        : area.top));
 
     SetWindowPos(
         g_window,

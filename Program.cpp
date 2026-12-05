@@ -16,7 +16,7 @@ using namespace Gdiplus;
 namespace {
     constexpr int BADGE_WIDTH = 25;
     constexpr int BADGE_HEIGHT = 16;
-    constexpr int OFFSET_X = 42;
+    constexpr int OFFSET_X = 30;
     constexpr int OFFSET_Y = 30;
     constexpr UINT_PTR TIMER_ID = 1;
     constexpr UINT TIMER_INTERVAL = 40;
@@ -170,7 +170,7 @@ namespace {
 
         Font font(
             &family,
-            7.2f,
+            10.0f,
             FontStyleRegular,
             UnitPixel);
 

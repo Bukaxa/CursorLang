@@ -77,8 +77,8 @@ namespace {
 
         RECT area = info.rcWork;
 
-        int x = cursor.x + OFFSET_X;
-        int y = cursor.y + OFFSET_Y - BADGE_HEIGHT / 2;
+            LONG x = cursor.x + OFFSET_X;
+            LONG y = cursor.y + OFFSET_Y - BADGE_HEIGHT / 2;
 
         x = std::clamp(
             x, area.left, area.right - BADGE_WIDTH);

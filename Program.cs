@@ -16,14 +16,13 @@ internal static class Program
 
 internal sealed class IndicatorForm : Form
 {
-    // Tweak these values to change the badge's position relative to the cursor.
-    // X is the horizontal offset from the cursor tip.
-    // Y aligns the badge's vertical center near the lower edge of a typical cursor.
+    // Cursor position offsets remain unchanged.
     private const int CursorOffsetX = 42;
     private const int CursorOffsetY = 30;
 
-    private const int BadgeWidth = 76;
-    private const int BadgeHeight = 48;
+    // One third of the original 76 x 48 badge (rounded to whole pixels).
+    private const int BadgeWidth = 25;
+    private const int BadgeHeight = 16;
 
     private readonly System.Windows.Forms.Timer _timer;
     private string _language = "EN";
@@ -39,7 +38,6 @@ internal sealed class IndicatorForm : Form
         TransparencyKey = Color.Magenta;
         DoubleBuffered = true;
 
-        // Do not activate the overlay or intercept mouse clicks.
         _timer = new System.Windows.Forms.Timer { Interval = 40 };
         _timer.Tick += (_, _) => UpdateIndicator();
         Shown += (_, _) => _timer.Start();
@@ -77,7 +75,6 @@ internal sealed class IndicatorForm : Form
         int x = cursor.X + CursorOffsetX;
         int y = cursor.Y + CursorOffsetY - (Height / 2);
 
-        // Keep the badge fully visible near screen edges.
         x = Math.Clamp(x, screen.Left, screen.Right - Width);
         y = Math.Clamp(y, screen.Top, screen.Bottom - Height);
 
@@ -112,19 +109,19 @@ internal sealed class IndicatorForm : Form
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-        var bounds = new Rectangle(2, 2, Width - 5, Height - 5);
-        using var path = RoundedRectangle(bounds, 23);
-        using var fill = new SolidBrush(Color.FromArgb(225, 15, 35, 105));
-        using var border = new Pen(Color.FromArgb(190, 130, 170, 255), 2.2f);
+        var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
+        using var path = RoundedRectangle(bounds, 7);
+        using var fill = new SolidBrush(Color.FromArgb(238, 36, 42, 51));
+        using var border = new Pen(Color.FromArgb(210, 70, 81, 94), 1f);
 
         e.Graphics.FillPath(fill, path);
         e.Graphics.DrawPath(border, path);
 
-        using var font = new Font("Segoe UI", 21, FontStyle.Regular, GraphicsUnit.Pixel);
+        using var font = new Font("Segoe UI", 7.2f, FontStyle.Regular, GraphicsUnit.Pixel);
         using var textBrush = new SolidBrush(Color.White);
         var textSize = e.Graphics.MeasureString(_language, font);
         float textX = (Width - textSize.Width) / 2f;
-        float textY = (Height - textSize.Height) / 2f - 1;
+        float textY = (Height - textSize.Height) / 2f - 0.5f;
         e.Graphics.DrawString(_language, font, textBrush, textX, textY);
     }
 
